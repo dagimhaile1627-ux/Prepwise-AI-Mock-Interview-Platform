@@ -1,107 +1,323 @@
-import React from 'react';
-import { AppProvider, useApp } from './context/AppContext';
-import { Header } from './components/Header';
-import { Navigation } from './components/Navigation';
-import { HomeTab } from './components/home/HomeTab';
-import { DiscoverTab } from './components/discover/DiscoverTab';
-import { MatchesTab } from './components/matches/MatchesTab';
-import { MessagesTab } from './components/messages/MessagesTab';
-import { EventsTab } from './components/events/EventsTab';
-import { ProfileTab } from './components/profile/ProfileTab';
-import { Smartphone, Monitor } from 'lucide-react';
+import React, { useState } from "react";
+import {
+  ArrowLeft,
+  BriefcaseBusiness,
+  CheckCircle2,
+  ChevronRight,
+  CircleUserRound,
+  Clock3,
+  LayoutDashboard,
+  Lightbulb,
+  Play,
+  Sparkles,
+  Target,
+} from "lucide-react";
 
-// Modals
-import { IdentityVerificationModal } from './components/modals/IdentityVerificationModal';
-import { VideoCallModal } from './components/modals/VideoCallModal';
-import { ProfileDetailModal } from './components/modals/ProfileDetailModal';
-import { DatePlannerModal } from './components/modals/DatePlannerModal';
-import { SafetyReportModal } from './components/modals/SafetyReportModal';
-import { SubscriptionModal } from './components/modals/SubscriptionModal';
-import { MatchCelebrationModal } from './components/modals/MatchCelebrationModal';
+type View = "dashboard" | "setup" | "interview" | "feedback";
 
-const MainAppContent: React.FC = () => {
-  const { activeTab, loading, textScale, highContrast, deviceFrame, setDeviceFrame } = useApp();
-
-  const textScaleClass =
-    textScale === 'large' ? 'text-scale-large' : textScale === 'extra_large' ? 'text-scale-xl' : 'text-scale-normal';
-
-  return (
-    <div
-      className={`min-h-screen bg-black text-white flex flex-col font-sans selection:bg-white selection:text-black ${
-        highContrast ? 'high-contrast-mode' : ''
-      }`}
-    >
-      {/* Desktop Mode Switcher Bar */}
-      <div className="hidden md:flex items-center justify-between px-4 py-2 bg-neutral-950 border-b border-neutral-800 text-xs text-neutral-400">
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-          <span className="font-bold text-white uppercase tracking-wider text-[11px]">SilverHeart 50+ Mobile App</span>
-          <span className="text-neutral-500">• Simple Black & White Mode</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setDeviceFrame(!deviceFrame)}
-            id="toggle-phone-frame"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 transition-colors font-medium"
-          >
-            {deviceFrame ? <Smartphone className="w-3.5 h-3.5 text-white" /> : <Monitor className="w-3.5 h-3.5 text-white" />}
-            <span>{deviceFrame ? 'Phone Frame' : 'Expanded View'}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Main App Container (Centered Phone Chassis on Desktop, Full Screen on Mobile) */}
-      <div className={`flex-1 flex justify-center items-center overflow-hidden ${deviceFrame ? 'py-0 md:py-2 px-0 md:px-4' : ''}`}>
-        <div
-          className={`w-full flex flex-col justify-between bg-neutral-950 shadow-2xl relative ${
-            deviceFrame
-              ? 'max-w-[440px] h-full md:h-[96vh] md:max-h-[860px] md:rounded-[36px] md:border-2 md:border-neutral-700 md:shadow-[0_0_50px_rgba(255,255,255,0.05)] overflow-hidden'
-              : 'max-w-md h-full'
-          } ${textScaleClass}`}
-        >
-          {/* Top Mobile App Header */}
-          <Header />
-
-          {/* Screen Content - Fit without overflow */}
-          <main className="flex-1 w-full overflow-hidden flex flex-col p-2.5 min-h-0 bg-black">
-            {loading ? (
-              <div className="m-auto text-center space-y-3">
-                <div className="w-10 h-10 border-2 border-white border-t-transparent rounded-full animate-spin mx-auto" />
-                <p className="text-neutral-400 text-sm font-medium">Loading SilverHeart 50+...</p>
-              </div>
-            ) : (
-              <div className="w-full h-full flex-1 flex flex-col min-h-0 overflow-y-auto sm:overflow-hidden">
-                {(activeTab === 'discover' || activeTab === 'home') && <DiscoverTab />}
-                {activeTab === 'matches' && <MatchesTab />}
-                {activeTab === 'messages' && <MessagesTab />}
-                {(activeTab === 'events' || activeTab === 'activity') && <EventsTab />}
-                {activeTab === 'profile' && <ProfileTab />}
-              </div>
-            )}
-          </main>
-
-          {/* Bottom Mobile Tab Bar */}
-          <Navigation />
-        </div>
-      </div>
-
-      {/* Modals & Overlays */}
-      <IdentityVerificationModal />
-      <VideoCallModal />
-      <ProfileDetailModal />
-      <DatePlannerModal />
-      <SafetyReportModal />
-      <SubscriptionModal />
-      <MatchCelebrationModal />
-    </div>
-  );
+type Feedback = {
+  score: number;
+  summary: string;
+  strengths: string[];
+  improvements: string[];
+  suggestedAnswer: string;
+  source: "gemini" | "fallback";
 };
 
+type AnswerResult = {
+  question: string;
+  answer: string;
+  feedback: Feedback;
+};
+
+const roles = [
+  "Software Engineer",
+  "Frontend Developer",
+  "Backend Developer",
+  "Product Manager",
+  "Data Analyst",
+  "UX Designer",
+];
+
 export default function App() {
+  const [view, setView] = useState<View>("dashboard");
+  const [role, setRole] = useState("Software Engineer");
+  const [level, setLevel] = useState("Mid-level");
+  const [interviewType, setInterviewType] = useState("Mixed");
+  const [questionCount, setQuestionCount] = useState(5);
+  const [questions, setQuestions] = useState<string[]>([]);
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [answer, setAnswer] = useState("");
+  const [results, setResults] = useState<AnswerResult[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const startInterview = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/interviews/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role, level, interviewType, questionCount }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not create the interview.");
+      if (!Array.isArray(data.questions) || data.questions.length === 0) {
+        throw new Error("The interview did not return any questions.");
+      }
+      setQuestions(data.questions);
+      setQuestionIndex(0);
+      setAnswer("");
+      setResults([]);
+      setView("interview");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not start the interview.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const submitAnswer = async () => {
+    if (!answer.trim()) {
+      setError("Write an answer before continuing.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/interviews/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: questions[questionIndex], answer }),
+      });
+      const feedback = await response.json();
+      if (!response.ok) throw new Error(feedback.error || "Could not evaluate the answer.");
+
+      const nextResults = [
+        ...results,
+        { question: questions[questionIndex], answer: answer.trim(), feedback },
+      ];
+      setResults(nextResults);
+
+      if (questionIndex + 1 < questions.length) {
+        setQuestionIndex((current) => current + 1);
+        setAnswer("");
+      } else {
+        setView("feedback");
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not evaluate the answer.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const averageScore =
+    results.length > 0
+      ? Math.round(results.reduce((sum, result) => sum + result.feedback.score, 0) / results.length)
+      : 0;
+
   return (
-    <AppProvider>
-      <MainAppContent />
-    </AppProvider>
+    <div className="app-shell">
+      <header className="topbar">
+        <button className="brand" onClick={() => setView("dashboard")} aria-label="Go to dashboard">
+          <span className="brand-mark"><Sparkles size={18} /></span>
+          <span>Prepwise</span>
+        </button>
+        <nav className="top-nav" aria-label="Primary navigation">
+          <button className={view === "dashboard" ? "active" : ""} onClick={() => setView("dashboard")}>
+            <LayoutDashboard size={17} /> Dashboard
+          </button>
+          <button className="profile-button" aria-label="User profile"><CircleUserRound size={22} /></button>
+        </nav>
+      </header>
+
+      <main>
+        {view === "dashboard" && (
+          <section className="dashboard page-enter">
+            <div className="hero">
+              <div>
+                <span className="eyebrow">AI interview coach</span>
+                <h1>Practice with confidence.</h1>
+                <p>Get realistic interview questions and practical feedback for your next role.</p>
+              </div>
+              <button className="primary-button" onClick={() => setView("setup")}>
+                <Play size={18} fill="currentColor" /> Start a mock interview
+              </button>
+            </div>
+
+            <div className="stat-grid">
+              <article className="stat-card">
+                <span className="stat-icon purple"><Target size={20} /></span>
+                <div><strong>{results.length}</strong><p>Answers practiced</p></div>
+              </article>
+              <article className="stat-card">
+                <span className="stat-icon blue"><Clock3 size={20} /></span>
+                <div><strong>{results.length ? `${results.length * 3} min` : "0 min"}</strong><p>Practice time</p></div>
+              </article>
+              <article className="stat-card">
+                <span className="stat-icon green"><CheckCircle2 size={20} /></span>
+                <div><strong>{averageScore || "--"}</strong><p>Latest average</p></div>
+              </article>
+            </div>
+
+            <section className="recent-section">
+              <div className="section-heading">
+                <div><span className="eyebrow">Quick start</span><h2>Choose an interview</h2></div>
+              </div>
+              <div className="role-grid">
+                {roles.slice(0, 4).map((item) => (
+                  <button
+                    className="role-card"
+                    key={item}
+                    onClick={() => { setRole(item); setView("setup"); }}
+                  >
+                    <span className="role-icon"><BriefcaseBusiness size={20} /></span>
+                    <div><strong>{item}</strong><p>Role-specific interview</p></div>
+                    <ChevronRight size={18} />
+                  </button>
+                ))}
+              </div>
+            </section>
+          </section>
+        )}
+
+        {view === "setup" && (
+          <section className="setup-page page-enter">
+            <button className="back-button" onClick={() => setView("dashboard")}><ArrowLeft size={18} /> Dashboard</button>
+            <div className="setup-card">
+              <div className="setup-heading">
+                <span className="setup-icon"><Lightbulb size={22} /></span>
+                <div><span className="eyebrow">Interview setup</span><h1>Create your practice session</h1></div>
+              </div>
+              <form onSubmit={startInterview}>
+                <label>
+                  Target role
+                  <select value={role} onChange={(event) => setRole(event.target.value)}>
+                    {roles.map((item) => <option key={item}>{item}</option>)}
+                  </select>
+                </label>
+                <div className="form-row">
+                  <label>
+                    Experience level
+                    <select value={level} onChange={(event) => setLevel(event.target.value)}>
+                      <option>Entry-level</option>
+                      <option>Mid-level</option>
+                      <option>Senior-level</option>
+                      <option>Leadership</option>
+                    </select>
+                  </label>
+                  <label>
+                    Interview type
+                    <select value={interviewType} onChange={(event) => setInterviewType(event.target.value)}>
+                      <option>Mixed</option>
+                      <option>Technical</option>
+                      <option>Behavioral</option>
+                      <option>System Design</option>
+                    </select>
+                  </label>
+                </div>
+                <label>
+                  Number of questions
+                  <select value={questionCount} onChange={(event) => setQuestionCount(Number(event.target.value))}>
+                    <option value={3}>3 questions</option>
+                    <option value={5}>5 questions</option>
+                    <option value={7}>7 questions</option>
+                    <option value={10}>10 questions</option>
+                  </select>
+                </label>
+                {error && <p className="form-error" role="alert">{error}</p>}
+                <button className="primary-button full-button" type="submit" disabled={loading}>
+                  {loading ? "Preparing interview..." : "Begin interview"} <ChevronRight size={18} />
+                </button>
+              </form>
+            </div>
+          </section>
+        )}
+
+        {view === "interview" && questions.length > 0 && (
+          <section className="interview-page page-enter">
+            <div className="interview-card">
+              <div className="progress-header">
+                <button className="text-button" onClick={() => setView("dashboard")}>End interview</button>
+                <span>Question {questionIndex + 1} of {questions.length}</span>
+              </div>
+              <div className="progress-track">
+                <span style={{ width: `${((questionIndex + 1) / questions.length) * 100}%` }} />
+              </div>
+              <div className="question-block">
+                <span className="question-label">Your interviewer asks</span>
+                <h1>{questions[questionIndex]}</h1>
+              </div>
+              <label className="answer-label" htmlFor="answer">Your answer</label>
+              <textarea
+                id="answer"
+                maxLength={10000}
+                value={answer}
+                onChange={(event) => setAnswer(event.target.value)}
+                placeholder="Explain the situation, your actions, and the outcome..."
+              />
+              {error && <p className="form-error" role="alert">{error}</p>}
+              <div className="answer-actions">
+                <span>{answer.trim() ? `${answer.trim().split(/\s+/).length} words` : "0 words"}</span>
+                <button className="primary-button" onClick={submitAnswer} disabled={loading}>
+                  {loading ? "Evaluating..." : questionIndex + 1 === questions.length ? "Finish interview" : "Submit answer"}
+                  <ChevronRight size={18} />
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {view === "feedback" && (
+          <section className="feedback-page page-enter">
+            <div className="feedback-header">
+              <div>
+                <span className="eyebrow">Interview complete</span>
+                <h1>Performance feedback</h1>
+              </div>
+              <div className="score-ring" style={{ "--score": `${averageScore * 10}%` } as React.CSSProperties}>
+                <strong>{averageScore}</strong><span>/10</span>
+              </div>
+            </div>
+
+            <div className="feedback-list">
+              {results.map((result, index) => (
+                <article className="feedback-card" key={index}>
+                  <div className="feedback-card-top">
+                    <div><span>Question {index + 1}</span><h2>{result.question}</h2></div>
+                    <strong className="answer-score">{result.feedback.score}/10</strong>
+                  </div>
+                  <p className="feedback-summary">{result.feedback.summary}</p>
+                  <div className="feedback-columns">
+                    <div>
+                      <h3>Strengths</h3>
+                      <ul>{result.feedback.strengths.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}</ul>
+                    </div>
+                    <div>
+                      <h3>Improve</h3>
+                      <ul>{result.feedback.improvements.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}</ul>
+                    </div>
+                  </div>
+                  <details>
+                    <summary>View suggested approach</summary>
+                    <p>{result.feedback.suggestedAnswer}</p>
+                  </details>
+                  {result.feedback.source === "fallback" && (
+                    <small className="fallback-note">Local feedback mode - Gemini is not configured or unavailable.</small>
+                  )}
+                </article>
+              ))}
+            </div>
+            <button className="primary-button full-button" onClick={() => setView("setup")}>
+              Practice again <ChevronRight size={18} />
+            </button>
+          </section>
+        )}
+      </main>
+    </div>
   );
 }
-
