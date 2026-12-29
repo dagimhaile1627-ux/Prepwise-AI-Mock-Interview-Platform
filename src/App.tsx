@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, ArrowLeft, BrainCircuit, BriefcaseBusiness, CheckCircle2, ChevronDown, Clock3, Code2, FileText, Lightbulb, Menu, MessageSquare, Mic, Play, RotateCcw, Send, Sparkles, Target, TrendingUp, X } from "lucide-react";
+import { ArrowRight, ArrowLeft, BrainCircuit, BriefcaseBusiness, CheckCircle2, ChevronDown, Clock3, Code2, FileText, Lightbulb, Menu, MessageSquare, Play, RotateCcw, Sparkles, Target, TrendingUp, X } from "lucide-react";
 
 type InterviewType = "Technical" | "Behavioral";
 type Stage = "dashboard" | "setup" | "interview" | "feedback";
