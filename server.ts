@@ -1379,6 +1379,76 @@ Rules:
 });
 
 // ==========================================
+// AI MOCK INTERVIEW API
+// ==========================================
+
+app.post("/api/interview/questions", async (req: Request, res: Response) => {
+  const { role, level, type } = req.body ?? {};
+  if (typeof role !== "string" || !role.trim() || !["Technical", "Behavioral"].includes(type) ||
+      typeof level !== "string") {
+    return res.status(400).json({ error: "A role, experience level, and valid interview type are required." });
+  }
+  if (!ai) {
+    return res.status(503).json({ error: "AI question generation is unavailable. Configure GEMINI_API_KEY on the server." });
+  }
+  try {
+    const prompt = \`Create exactly 5 original \${type.toLowerCase()} mock interview questions for a \${level} level \${role.trim()} candidate.
+Make the questions relevant to the role and experience level, clear, realistic, and non-repetitive.
+Return only a valid JSON array of 5 strings. Do not include markdown or extra text.\`;
+    const result = await ai.models.generateContent({ model: "gemini-2.5-flash", contents: prompt });
+    const cleaned = (result.text ?? "").replace(/\`\`\`json/g, "").replace(/\`\`\`/g, "").trim();
+    const parsed = JSON.parse(cleaned);
+    if (!Array.isArray(parsed) || parsed.length !== 5 || parsed.some(q => typeof q !== "string" || !q.trim())) {
+      throw new Error("AI returned an invalid question list.");
+    }
+    return res.json({ questions: parsed.map(q => q.trim()) });
+  } catch (error) {
+    console.error("Interview question generation failed:", error);
+    return res.status(502).json({ error: "Could not generate interview questions. Please try again." });
+  }
+});
+
+app.post("/api/interview/feedback", async (req: Request, res: Response) => {
+  const { role, level, type, questions, answers } = req.body ?? {};
+  if (typeof role !== "string" || !role.trim() || typeof level !== "string" ||
+      !["Technical", "Behavioral"].includes(type) || !Array.isArray(questions) ||
+      !Array.isArray(answers) || questions.length < 1 || questions.length > 10 ||
+      answers.length !== questions.length ||
+      questions.some(q => typeof q !== "string" || q.length > 1000) ||
+      answers.some(a => typeof a !== "string" || a.length > 12000)) {
+    return res.status(400).json({ error: "Please provide valid interview questions and answers." });
+  }
+  if (!ai) {
+    return res.status(503).json({ error: "AI feedback is unavailable. Configure GEMINI_API_KEY on the server." });
+  }
+  try {
+    const prompt = \`You are a constructive mock interview coach. Evaluate this \${type.toLowerCase()} interview for a \${level} level \${role.trim()} candidate.
+Evaluate only the supplied answers. Be fair, specific, encouraging, and honest. Do not invent details.
+Questions and answers:
+\${questions.map((q, i) => \`Question \${i + 1}: \${q}\\nAnswer \${i + 1}: \${answers[i] || "(No answer provided)"}\`).join("\\n\\n")}
+Return only valid JSON with this exact shape:
+{"score": integer from 0 to 100, "strengths": ["2 or 3 concise observations"], "improvements": ["2 or 3 actionable suggestions"], "summary": "2 or 3 sentences of personalized feedback"}
+No markdown fences or extra text.\`;
+    const result = await ai.models.generateContent({ model: "gemini-2.5-flash", contents: prompt });
+    const cleaned = (result.text ?? "").replace(/\`\`\`json/g, "").replace(/\`\`\`/g, "").trim();
+    const feedback = JSON.parse(cleaned);
+    if (!Number.isFinite(feedback.score) || !Array.isArray(feedback.strengths) ||
+        !Array.isArray(feedback.improvements) || typeof feedback.summary !== "string") {
+      throw new Error("AI returned an invalid feedback structure.");
+    }
+    return res.json({ feedback: {
+      score: Math.max(0, Math.min(100, Math.round(feedback.score))),
+      strengths: feedback.strengths.filter((v: unknown) => typeof v === "string").slice(0, 4),
+      improvements: feedback.improvements.filter((v: unknown) => typeof v === "string").slice(0, 4),
+      summary: feedback.summary.slice(0, 1200)
+    }});
+  } catch (error) {
+    console.error("Interview feedback generation failed:", error);
+    return res.status(502).json({ error: "Could not evaluate this interview. Please try again." });
+  }
+});
+
+// ==========================================
 // VITE MIDDLEWARE & STATIC SERVING
 // ==========================================
 
